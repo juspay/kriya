@@ -1,0 +1,6 @@
+# Top-level docs toolchain ranges. CI installs the hash-pinned lock in docs-requirements.txt;
+# regenerate it with the command recorded at the top of that file after editing this one.
+mkdocs>=1.6.0
+mkdocs-material>=9.5.0
+mkdocs-minify-plugin>=0.8.0
+pymdown-extensions>=10.7.0

@@ -44,13 +44,22 @@ local acceptance evidence or generated API/site output in a commit. Preserve fai
 
 ```sh
 python3 -m venv .venv
-.venv/bin/python -m pip install -r docs-requirements.txt
+.venv/bin/python -m pip install --require-hashes -r docs-requirements.txt
 pnpm run docs:api
 .venv/bin/mkdocs build --strict --clean
+pnpm run lint:md
+pnpm run docs:links
 ```
 
 The workflow generates API docs under docs/api-generated; authored guides remain under docs/.
 Keep the four documentation PR gates blocking: markdownlint, TypeDoc, MkDocs and link validation.
+`docs:links` checks relative links and anchors offline; run `pnpm run docs:links:external` by hand
+to probe external URLs, which stay out of CI because third-party outages would block unrelated PRs.
+
+CI uses only `actions/*` and `pnpm/action-setup`, pinned to full commit SHAs with a version comment,
+and never downloads tools at runtime (`npx`, `dlx`, global installs, unhashed `pip install`).
+`pnpm run check:workflows` enforces this. Add tools as locked devDependencies, and update the docs
+toolchain by editing docs-requirements.in and regenerating the hash-pinned docs-requirements.txt.
 When changing an example, update its executable verification rather than claiming prose review
 alone establishes that an integration works.
 

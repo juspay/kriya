@@ -6,11 +6,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
-  packages: write
-  issues: write
-  pull-requests: write
-  id-token: write # Required for npm provenance via OIDC
+  contents: read
 
 jobs:
   test:
@@ -21,6 +17,7 @@ jobs:
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Setup pnpm
         uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
@@ -55,7 +52,7 @@ jobs:
       packages: write
       issues: write
       pull-requests: write
-      id-token: write
+      id-token: write # Required for npm provenance via OIDC
     steps:
       - name: Checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
@@ -73,10 +70,18 @@ jobs:
           cache: 'pnpm'
           registry-url: 'https://registry.npmjs.org'
 
-      - name: Upgrade npm for native OIDC publish support
+      # Node 24 bundles npm 11; OIDC trusted publishing needs npm >= 11.5.1.
+      # Assert the bundled version instead of downloading npm during a release.
+      - name: Verify bundled npm supports OIDC publish
         run: |
-          npx -y npm@11 install -g npm@11
-          echo "npm version: $(npm --version)"
+          set -euo pipefail
+          NPM_VERSION="$(npm --version)"
+          echo "npm version: ${NPM_VERSION}"
+          node -e '
+            const [major, minor, patch] = process.argv[1].split(".").map(Number);
+            const ok = major > 11 || (major === 11 && (minor > 5 || (minor === 5 && patch >= 1)));
+            if (!ok) { console.error("npm >= 11.5.1 is required for OIDC trusted publishing"); process.exit(1); }
+          ' "${NPM_VERSION}"
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile

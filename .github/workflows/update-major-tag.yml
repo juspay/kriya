@@ -4,24 +4,27 @@ on:
   release:
     types: [published]
 
-permissions:
-  contents: write
+permissions: {}
 
 jobs:
   update-tag:
     name: 🏷️ Update v{major} tag
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      # Credentials stay persisted because this job pushes the moved tag; it uploads no artifacts.
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0 # zizmor: ignore[artipacked]
         with:
           ref: ${{ github.event.release.tag_name }}
           fetch-depth: 0
 
       - name: Update major version tag
+        env:
+          TAG: ${{ github.event.release.tag_name }}
         run: |
           set -euo pipefail
-          TAG="${{ github.event.release.tag_name }}"
-          if [[ $TAG =~ ^v([0-9]+)\. ]]; then
+          if [[ $TAG =~ ^v([0-9]+)\.[0-9]+\.[0-9]+([-+][0-9A-Za-z.+-]*)?$ ]]; then
             MAJOR="v${BASH_REMATCH[1]}"
             git config user.name "github-actions[bot]"
             git config user.email "github-actions[bot]@users.noreply.github.com"

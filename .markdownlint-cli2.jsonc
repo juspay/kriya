@@ -1,0 +1,6 @@
+// Rules live in .markdownlint.json; this file only selects which Markdown files are linted.
+{
+  "globs": ["**/*.md"],
+  "gitignore": true,
+  "ignores": ["CHANGELOG.md"],
+}
