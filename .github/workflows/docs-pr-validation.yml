@@ -4,17 +4,19 @@ on:
   pull_request:
     branches: [main]
     paths:
+      - '**/*.md'
       - 'docs/**'
       - 'src/**'
-      - 'README.md'
-      - 'CHANGELOG.md'
       - 'mkdocs.yml'
       - 'typedoc.json'
+      - 'docs-requirements.txt'
+      - '.markdownlint.json'
+      - '.markdownlint-cli2.jsonc'
+      - 'scripts/check-links.mjs'
       - '.github/workflows/docs-pr-validation.yml'
 
 permissions:
   contents: read
-  pull-requests: write
 
 concurrency:
   group: docs-pr-${{ github.event.pull_request.number }}
@@ -38,6 +40,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
+          persist-credentials: false
           fetch-depth: 0
 
       - name: Setup pnpm
@@ -60,22 +63,12 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Install MkDocs dependencies
-        run: |
-          python -m pip install --upgrade pip
-          pip install -r docs-requirements.txt
+        run: pip install --require-hashes -r docs-requirements.txt
 
       - name: 📝 Markdownlint
         id: markdown
         continue-on-error: true
-        # Pinned to commit SHA for security (v16)
-        uses: DavidAnson/markdownlint-cli2-action@b4c9feab76d8025d1e83c653fa3990936df0e6c8
-        with:
-          globs: |
-            **/*.md
-            !node_modules/**/*.md
-            !dist/**/*.md
-            !docs/api-generated/**/*.md
-            !CHANGELOG.md
+        run: pnpm run lint:md
 
       - name: 📖 TypeDoc API generation
         id: typedoc
@@ -96,12 +89,7 @@ jobs:
       - name: 🔗 Link validation
         id: links
         continue-on-error: true
-        # Pinned to commit SHA for security (v1)
-        uses: gaurav-nelson/github-action-markdown-link-check@5c5dfc0ac2e225883c0e5f03a85311ec2830d368
-        with:
-          use-quiet-mode: 'yes'
-          use-verbose-mode: 'yes'
-          config-file: '.github/mlc_config.json'
+        run: pnpm run docs:links
 
       - name: 📤 Upload docs artifact
         if: always() && hashFiles('site/**') != ''
