@@ -57,6 +57,7 @@ explicit confidence profile is configured.
 | confirmCommitment / rotateOptions                | true / true                                           |
 | captureProbabilities                             | false                                                 |
 | explicitQuestions                                | false                                                 |
+| completionClauseSplit                            | `'punctuation'`                                       |
 
 Use `apiKey: () => process.env.TYPESAFE_API_KEY ?? ''` in Node. A custom `http` implementation is
 trusted code: the request carries a credential callback, not an Authorization header. The default
@@ -80,6 +81,18 @@ completion gates stay binding. Completion questions are unchanged. Omitted or fa
 previous request bytes. The added text uses part of `maxRequestBytes`, so under byte pressure fewer
 candidates may be offered; truncation is still reported. The flag must be an own boolean data
 property; anything else is refused as `INVALID_CONFIGURATION` before any host, model or HTTP access.
+
+`completionClauseSplit` (builder option `clauseSplit`) controls how a state-change goal is cut into
+completion clauses. The default `'punctuation'` splits at sentence ends and commas. `'conjunction'`
+also splits at a standalone, case-insensitive `and` outside straight or curly double quotes. Answer
+goals are never split. The split is an explicit caller choice, not a provider default: an unquoted
+noun phrase such as "bread and butter" can be cut in two. With `'conjunction'` and more than one
+clause, the request also carries one required whole-goal question. It checks the combined outcome,
+including quantities tied to their items and preserved constraints, and offers only SATISFIED,
+NOT_SATISFIED and UNCERTAIN, so `CALLER_CONTEXT_ONLY` cannot replace it. Its confidence joins the
+minimum, and a negative or uncertain answer blocks completion. If the request is too large, byte
+fitting keeps this question or refuses the request. Any other value is refused as `INVALID_REQUEST`
+before HTTP. At most eight clause questions are formed; overflow clauses are combined, never dropped.
 
 ## Observation and host options
 
