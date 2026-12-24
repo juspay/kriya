@@ -34,6 +34,7 @@ import type {
   TaskCollectedEvidence,
   TaskCommitmentClass,
   TaskCompletionVerdict,
+  TaskCompletionClauseSplit,
   TaskElement,
   TaskEstimateRequestBytesFn,
   TaskEstimateRequestTokensFn,
@@ -87,6 +88,7 @@ type Settings = {
   readonly evidenceQuestions: number | undefined;
   readonly rotate: boolean;
   readonly explicitQuestions: boolean;
+  readonly clauseSplit: TaskCompletionClauseSplit;
 };
 
 type Ranked = { readonly element: TaskElement; readonly index: number };
@@ -351,6 +353,13 @@ const COMPLETION_RULES: readonly string[] = [
 const COMPLETION_RESULTS_SUMMARY_RULE =
   'A results summary on the page that names the applied facets and the sort order is evidence of the rendered filtered and ordered results; the prepared controls need not be the only proof.';
 
+const COMPLETION_WHOLE_GOAL_RULES: readonly string[] = [
+  'Judge the whole literal goal as one combined requirement against the current observed outcome. Every relationship between requested objects, quantities, sources and methods, including preserved and negative constraints, must hold together; separately matching fragments do not prove their combination.',
+  'Apply each quantity to its associated item or action. A quantity for one item does not authorize the same quantity for other items. Connected noun phrases still describe their original requested relationship, not separate unrelated tasks.',
+  'Compare the actual current record or state with the whole request. A matching heading, isolated value, prepared draft, attempted action or success claim alone cannot establish the requested combined outcome. Missing evidence for any required relationship means UNCERTAIN; a contradictory outcome means NOT_SATISFIED.',
+  ...COMPLETION_RULES,
+];
+
 const EVIDENCE_RULES: readonly string[] = [
   TASK_UNTRUSTED_DATA_RULE,
   'Choose an observed fact that supports at least one part of the user request. A cited item need not prove every requirement; other questions judge completion.',
@@ -388,6 +397,49 @@ const MAX_OPTION_GROUPS = 8;
 // ---------------------------------------------------------------------------------------------
 // Small helpers
 // ---------------------------------------------------------------------------------------------
+
+const splitOnConjunction = (clause: string): readonly string[] => {
+  const parts: string[] = [];
+  let current = '';
+  let quote: string | undefined;
+  let escaped = false;
+  for (let index = 0; index < clause.length; index += 1) {
+    const character = clause.charAt(index);
+    if (character === '\\') {
+      current += character;
+      escaped = !escaped;
+      continue;
+    }
+    if (!escaped) {
+      if (character === quote) {
+        quote = undefined;
+      } else if (quote === undefined && character === '"') {
+        quote = '"';
+      } else if (quote === undefined && character === String.fromCharCode(0x201c)) {
+        quote = String.fromCharCode(0x201d);
+      }
+    }
+    const conjunction =
+      !escaped && quote === undefined && (index === 0 || /\s/.test(clause.charAt(index - 1)))
+        ? /^and(?:\s+|$)/i.exec(clause.slice(index))
+        : null;
+    const punctuation =
+      !escaped && quote === undefined
+        ? /^\.\s+(?=[A-Z])|^,\s+(?:and\s+)?/.exec(clause.slice(index))
+        : null;
+    const separator = conjunction ?? punctuation;
+    escaped = false;
+    if (separator === null) {
+      current += character;
+    } else {
+      parts.push(current);
+      current = '';
+      index += separator[0].length - 1;
+    }
+  }
+  const fragments = [...parts, current].map(part => part.trim()).filter(part => part !== '');
+  return fragments.length > 0 ? fragments : [clause];
+};
 
 const clean = (text: string | undefined, maxChars: number): string =>
   sanitizeUntrustedText(text ?? '', maxChars);
@@ -492,6 +544,7 @@ const resolveSettings = (options: TaskQuestionBuildOptions | undefined): Setting
     evidenceQuestions: finiteNumber(options?.evidenceQuestions),
     rotate: options?.rotate !== false,
     explicitQuestions: explicitQuestionsEnabled(options),
+    clauseSplit: options?.clauseSplit === 'conjunction' ? 'conjunction' : 'punctuation',
   };
 };
 
@@ -2064,7 +2117,9 @@ const assembleCompletion = (plan: CompletionPlan, shape: Shape): TaskQuestionSet
   // complete request remains in state so a fragment keeps its original relationships.
   const clauses =
     request.expectAnswer === false
-      ? request.goal.split(/\.\s+(?=[A-Z])|,\s+(?:and\s+)?/).filter(clause => clause.trim())
+      ? settings.clauseSplit === 'conjunction'
+        ? splitOnConjunction(request.goal)
+        : request.goal.split(/\.\s+(?=[A-Z])|,\s+(?:and\s+)?/).filter(clause => clause.trim())
       : [request.goal];
   const requirements =
     clauses.length > 8 ? [...clauses.slice(0, 7), clauses.slice(7).join(', ')] : clauses;
@@ -2119,6 +2174,25 @@ const assembleCompletion = (plan: CompletionPlan, shape: Shape): TaskQuestionSet
           }
         : {}),
     })),
+    ...(request.expectAnswer === false &&
+    settings.clauseSplit === 'conjunction' &&
+    requirements.length > 1
+      ? [
+          {
+            key: `${TASK_QUESTION_KEYS.completionPartPrefix}whole_goal`,
+            instructions: {
+              goal: request.goal,
+              requirement: request.goal,
+              wholeGoalGuard: 'true',
+              rules: COMPLETION_WHOLE_GOAL_RULES.join(' '),
+            },
+            entries: TASK_COMPLETION_VERDICTS.map((name): Entry => [
+              name,
+              COMPLETION_DESCRIPTIONS[name],
+            ]),
+          },
+        ]
+      : []),
     ...(plan.summary.submittedControls ?? []).flatMap((control, controlIndex): readonly Draft[] =>
       control.observedEmptyAtSubmission === true
         ? [

@@ -2058,6 +2058,9 @@ export type TaskRetryPolicy = {
   readonly maxRetryAfterMs: number;
 };
 
+/** Completion requirement segmentation; conjunction splitting is an explicit caller choice. */
+export type TaskCompletionClauseSplit = 'punctuation' | 'conjunction';
+
 export type TypeSafeTaskDeciderConfig = {
   /** Opt-in explicit field-value/action-target questions. Default false; unchanged rules-only requests. */
   readonly explicitQuestions?: boolean;
@@ -2096,6 +2099,8 @@ export type TypeSafeTaskDeciderConfig = {
   readonly evidenceQuestions?: number;
   /** Retain validated distributions and numerical margins in exchanges. Default false; no gate changes. */
   readonly captureProbabilities?: boolean;
+  /** State-change goals may additionally split at unquoted standalone "and". Default 'punctuation'. */
+  readonly completionClauseSplit?: TaskCompletionClauseSplit;
   /** Ask commitment questions in forward and reversed order and compare. Default true. */
   readonly confirmCommitment?: boolean;
   /**
@@ -3393,6 +3398,8 @@ export type TaskQuestionBuildOptions = {
   readonly maxOptions?: number;
   readonly maxRequestBytes?: number;
   readonly evidenceQuestions?: number;
+  /** State-change completion requirements only. Default 'punctuation'; answer goals remain whole. */
+  readonly clauseSplit?: TaskCompletionClauseSplit;
   /** Rotate criteria deterministically by step. Default true. */
   readonly rotate?: boolean;
 };
