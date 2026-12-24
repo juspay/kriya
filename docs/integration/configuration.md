@@ -56,6 +56,7 @@ explicit confidence profile is configured.
 | jitter / maxRetryAfterMs                         | 0.25 / 60000                                          |
 | confirmCommitment / rotateOptions                | true / true                                           |
 | captureProbabilities                             | false                                                 |
+| explicitQuestions                                | false                                                 |
 
 Use `apiKey: () => process.env.TYPESAFE_API_KEY ?? ''` in Node. A custom `http` implementation is
 trusted code: the request carries a credential callback, not an Authorization header. The default
@@ -68,6 +69,17 @@ and caller cancellation are not retryable. One model-call counter is not one phy
 confirmation and the bounded coordinator classifier retry can add sends. The conservative default
 classifier composition is at most 12 physical attempts before cancellation/deadlines shorten it.
 Use physical-send instrumentation for provider cost accounting.
+
+`explicitQuestions: true` is an opt-in adapter and request-builder option. It adds a fixed question
+to action-target choices and to requirement and validation value choices. The value question refers to
+`state.focus`, ties a quantity to its own item, and can choose an offered KEEP_CURRENT. The target
+question asks which target should act next, so an intermediate form step is not mistaken for
+finishing the whole task. The text holds no page data, routes or selectors. Every request still
+carries the full goal, and source references, privacy, confidence floors, policy, budgets and
+completion gates stay binding. Completion questions are unchanged. Omitted or false keeps the
+previous request bytes. The added text uses part of `maxRequestBytes`, so under byte pressure fewer
+candidates may be offered; truncation is still reported. The flag must be an own boolean data
+property; anything else is refused as `INVALID_CONFIGURATION` before any host, model or HTTP access.
 
 ## Observation and host options
 
