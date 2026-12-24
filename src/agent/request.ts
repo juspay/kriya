@@ -86,6 +86,7 @@ type Settings = {
   readonly maxRequestBytes: number;
   readonly evidenceQuestions: number | undefined;
   readonly rotate: boolean;
+  readonly explicitQuestions: boolean;
 };
 
 type Ranked = { readonly element: TaskElement; readonly index: number };
@@ -141,6 +142,10 @@ type FitPlan = {
 const NONE_APPROPRIATE_DESCRIPTION = 'None of the offered options is appropriate.';
 const PAGE_TARGET_DESCRIPTION = 'The whole page';
 const SENSITIVE_CANDIDATE_VALUE = '[sensitive input]';
+const EXPLICIT_ARGUMENT_QUESTION =
+  "Which offered choice supplies or preserves the requested value for this specific control in state.focus? Apply quantities to their associated item; do not transfer a different item's quantity to this control. KEEP_CURRENT if the current value satisfies this control's part of the goal.";
+const EXPLICIT_TARGET_QUESTION =
+  'Which offered target should perform this operation NEXT to advance the goal? A required form continuation can complete an intermediate step toward a later goal state; it need not itself finish the whole task. Choose NONE only when none of the offered targets can advance now.';
 
 const OPERATION_DESCRIPTIONS: Readonly<Record<TaskOperation, string>> = {
   READ: 'Read a rendered passage as evidence. Does not change the page.',
@@ -458,6 +463,18 @@ const utf8Length = (text: string): number => {
   return bytes;
 };
 
+const explicitQuestionsEnabled = (options: TaskQuestionBuildOptions | undefined): boolean => {
+  try {
+    const descriptor =
+      options === undefined
+        ? undefined
+        : Object.getOwnPropertyDescriptor(options, 'explicitQuestions');
+    return descriptor !== undefined && 'value' in descriptor && descriptor.value === true;
+  } catch {
+    return false;
+  }
+};
+
 const resolveSettings = (options: TaskQuestionBuildOptions | undefined): Settings => {
   const maxOptions = clamp(
     Math.floor(positiveNumber(options?.maxOptions) ?? TASK_TYPESAFE_DEFAULTS.maxOptions),
@@ -474,6 +491,7 @@ const resolveSettings = (options: TaskQuestionBuildOptions | undefined): Setting
     maxRequestBytes,
     evidenceQuestions: finiteNumber(options?.evidenceQuestions),
     rotate: options?.rotate !== false,
+    explicitQuestions: explicitQuestionsEnabled(options),
   };
 };
 
@@ -1159,6 +1177,7 @@ const actionTargetDraft = (
     instructions: {
       goal: plan.request.goal,
       operation,
+      ...(plan.settings.explicitQuestions ? { question: EXPLICIT_TARGET_QUESTION } : {}),
       rules: [
         ...TARGET_RULES.map(rule =>
           plan.summary.independentRead === true && operation === 'CLICK' && rule === TARGET_RULES[2]
@@ -1399,6 +1418,11 @@ const assembleArgument = (
       operation: request.operation,
       slot: request.slot,
       ...(request.target === undefined ? {} : { target: request.target.id }),
+      ...(settings.explicitQuestions &&
+      request.target !== undefined &&
+      (request.purpose === 'requirement' || request.purpose === 'validation')
+        ? { question: EXPLICIT_ARGUMENT_QUESTION }
+        : {}),
       rules: (request.purpose === 'requirement' || request.purpose === 'validation'
         ? requirementRules(request)
         : request.purpose === 'activation'

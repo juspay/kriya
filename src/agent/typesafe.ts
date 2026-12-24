@@ -98,6 +98,7 @@ type Runtime = {
   readonly captureProbabilities: boolean;
   readonly confidenceProfile?: TaskDeciderConfidenceProfile;
   readonly validConfidenceProfile: boolean;
+  readonly validExplicitQuestions: boolean;
   readonly allowBrowserKey: boolean;
   readonly credential: () => string;
   readonly scrubCredentialText: (value: string) => string;
@@ -388,6 +389,12 @@ const createRuntime = (config: TypeSafeTaskDeciderConfig): Runtime => {
       : 'value' in profileDescriptor;
   const offeredProfile: unknown = profileData ? profileDescriptor?.value : undefined;
   const confidenceProfile = copyConfidenceProfile(offeredProfile);
+  const questionDescriptor = Object.getOwnPropertyDescriptor(config, 'explicitQuestions');
+  const validExplicitQuestions =
+    questionDescriptor === undefined
+      ? !('explicitQuestions' in config)
+      : 'value' in questionDescriptor &&
+        (questionDescriptor.value === undefined || typeof questionDescriptor.value === 'boolean');
   return {
     endpoint: validateEndpoint(config.endpoint, config.allowedHosts),
     model:
@@ -402,6 +409,9 @@ const createRuntime = (config: TypeSafeTaskDeciderConfig): Runtime => {
     build: {
       maxRequestBytes,
       rotate,
+      ...(validExplicitQuestions && questionDescriptor?.value === true
+        ? { explicitQuestions: true }
+        : {}),
       ...(maxOptions === undefined
         ? {}
         : { maxOptions: Math.min(Math.floor(maxOptions), TASK_TYPESAFE_LIMITS.apiMaxOptions) }),
@@ -414,6 +424,7 @@ const createRuntime = (config: TypeSafeTaskDeciderConfig): Runtime => {
     confidenceProfile,
     validConfidenceProfile:
       profileData && (offeredProfile === undefined || confidenceProfile !== undefined),
+    validExplicitQuestions,
     rotate,
     allowBrowserKey: config.allowBrowserKey === true,
     credential,
@@ -1053,6 +1064,9 @@ const refusal = (
   if (!runtime.validConfidenceProfile) {
     return failure('INVALID_REQUEST', 'TypeSafe confidence profile is not valid', false);
   }
+  if (!runtime.validExplicitQuestions) {
+    return failure('INVALID_REQUEST', 'TypeSafe explicit questions option is not valid', false);
+  }
   if (runtime.credential() === '') {
     return failure('INVALID_REQUEST', 'TypeSafe API key is empty', false);
   }
@@ -1464,7 +1478,8 @@ export const createTypeSafeTaskDecider: TaskCreateTypeSafeDeciderFn = (config): 
     supportsRequirements: true,
     ...(live.endpoint === undefined ||
     live.modelPrefixes === undefined ||
-    !live.validConfidenceProfile
+    !live.validConfidenceProfile ||
+    !live.validExplicitQuestions
       ? { initializationError: 'INVALID_CONFIGURATION' as const }
       : {}),
     ...(live.confidenceProfile === undefined ? {} : { confidenceProfile: live.confidenceProfile }),

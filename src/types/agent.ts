@@ -2059,6 +2059,8 @@ export type TaskRetryPolicy = {
 };
 
 export type TypeSafeTaskDeciderConfig = {
+  /** Opt-in explicit field-value/action-target questions. Default false; unchanged rules-only requests. */
+  readonly explicitQuestions?: boolean;
   /** Caller-declared confidence semantics and default floors; no automatic calibration is claimed. */
   readonly confidenceProfile?: TaskDeciderConfidenceProfile;
   /**
@@ -3386,6 +3388,8 @@ export type TaskCappedValue = { readonly value: string; readonly truncated: bool
 
 /** Tuning shared by the request builders; every key defaults from TASK_TYPESAFE_DEFAULTS. */
 export type TaskQuestionBuildOptions = {
+  /** Opt-in explicit field-value/action-target questions. Default false. */
+  readonly explicitQuestions?: boolean;
   readonly maxOptions?: number;
   readonly maxRequestBytes?: number;
   readonly evidenceQuestions?: number;
