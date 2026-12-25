@@ -91,8 +91,8 @@ clause, the request also carries one required whole-goal question. It checks the
 including quantities tied to their items and preserved constraints, and offers only SATISFIED,
 NOT_SATISFIED and UNCERTAIN, so `CALLER_CONTEXT_ONLY` cannot replace it. Its confidence joins the
 minimum, and a negative or uncertain answer blocks completion. If the request is too large, byte
-fitting keeps this question or refuses the request. Any other value is refused as `INVALID_REQUEST`
-before HTTP. At most eight clause questions are formed; overflow clauses are combined, never dropped.
+fitting keeps this question or refuses the request. Any other value is refused as
+`INVALID_CONFIGURATION` before any host, model or HTTP access. At most eight clause questions are formed; overflow clauses are combined, never dropped.
 
 ## Observation and host options
 

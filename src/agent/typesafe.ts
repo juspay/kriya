@@ -1487,7 +1487,8 @@ export const createTypeSafeTaskDecider: TaskCreateTypeSafeDeciderFn = (config): 
     ...(live.endpoint === undefined ||
     live.modelPrefixes === undefined ||
     !live.validConfidenceProfile ||
-    !live.validExplicitQuestions
+    !live.validExplicitQuestions ||
+    !live.clauseSplitValid
       ? { initializationError: 'INVALID_CONFIGURATION' as const }
       : {}),
     ...(live.confidenceProfile === undefined ? {} : { confidenceProfile: live.confidenceProfile }),
