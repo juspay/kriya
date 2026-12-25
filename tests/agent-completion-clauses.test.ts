@@ -199,6 +199,7 @@ describe('adapter completion clause configuration', () => {
         http,
         completionClauseSplit: value as TypeSafeTaskDeciderConfig['completionClauseSplit'],
       });
+      expect(decider.initializationError).toBe('INVALID_CONFIGURATION');
       const request = requestFor('Enable digest and turn email off');
       const result = await decider.verifyCompletion(request, contextFor(request.goal));
       expect(result).toMatchObject({
